@@ -1,15 +1,14 @@
 import { inject } from '@angular/core';
 import { ActivatedRouteSnapshot, CanActivateFn, Router } from '@angular/router';
-import { SessionStore } from '../state/session.store';
 import { UserRole, isUserApproved } from '../../domain/entities/user.entity';
+import { waitForVerifiedSession } from './verified-session';
 
 /**
  * Guard funcional para validar roles de acceso (ej. rutas exclusivas de 'admin').
  */
 export const roleGuard: CanActivateFn = async (route: ActivatedRouteSnapshot) => {
-  const session = inject(SessionStore);
   const router = inject(Router);
-  const user = await session.waitUntilInitialized();
+  const { user } = await waitForVerifiedSession();
 
   if (!user) {
     return router.createUrlTree(['/login']);

@@ -4,6 +4,7 @@ import {
   AppUser,
   UserRole,
   UserStatus,
+  getSessionLandingRoute,
   isUserAdmin,
   isUserApproved,
 } from '../../domain/entities/user.entity';
@@ -40,23 +41,23 @@ export class SessionStore implements OnDestroy {
     this.authStatus.set(user ? 'authenticated' : 'unauthenticated');
     this.authError.set(null);
   });
+  /**
+   * Sólo señaliza que Firebase terminó de verificar la sesión. El usuario se lee
+   * siempre del estado vigente: la instantánea inicial puede quedar obsoleta si
+   * el usuario inicia sesión mientras la verificación estaba en curso.
+   */
   private readonly initialState = this.observeSession.waitForInitialState().then(
-    (user) => {
-      this.user.set(user);
-      if (this.authStatus() !== 'error') {
-        this.authStatus.set(user ? 'authenticated' : 'unauthenticated');
-      }
+    () => {
       this.initialized.set(true);
-      return user;
     },
-    (err: unknown) => {
-      console.error('No se pudo recuperar el estado inicial de la sesión:', err);
+    () => {
+      console.error('No se pudo verificar la sesión inicial.');
+      this.user.set(null);
       this.authStatus.set('error');
       this.authError.set(
         'No fue posible verificar la sesión. Recarga la página para intentarlo de nuevo.',
       );
       this.initialized.set(true);
-      return null;
     },
   );
 
@@ -70,13 +71,13 @@ export class SessionStore implements OnDestroy {
   readonly isApproved = computed(() => isUserApproved(this.user()));
   readonly isAdmin = computed(() => isUserAdmin(this.user()));
   /** Destino inicial según privilegios: el panel administrativo no es público. */
-  readonly homeRoute = computed(() => (this.isAdmin() ? '/dashboard' : '/profile'));
+  readonly homeRoute = computed(() => getSessionLandingRoute(this.user()));
 
-  waitUntilInitialized(): Promise<AppUser | null> {
+  waitUntilInitialized(): Promise<void> {
     return this.initialState;
   }
 
-  login(email: string, password: string): Promise<void> {
+  login(email: string, password: string): Promise<AppUser> {
     return this.loginUseCase.execute(email, password);
   }
 

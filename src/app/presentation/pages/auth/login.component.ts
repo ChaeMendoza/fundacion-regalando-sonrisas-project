@@ -1,6 +1,7 @@
 import { Component, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
+import { getSessionLandingRoute } from '../../../domain/entities/user.entity';
 import { SessionStore } from '../../state/session.store';
 import { getAuthErrorMessage } from './auth-error-message';
 
@@ -313,10 +314,10 @@ export class LoginComponent {
     this.loading.set(true);
     try {
       const { email, password } = this.form.getRawValue();
-      await this.session.login(email.trim(), password);
-      await this.router.navigate([
-        this.session.isApproved() ? this.session.homeRoute() : '/pending',
-      ]);
+      // La decisión usa el usuario devuelto por la autenticación, no el estado
+      // reactivo en un instante arbitrario: evita carreras entre setUser y navigate.
+      const user = await this.session.login(email.trim(), password);
+      await this.router.navigate([getSessionLandingRoute(user)]);
     } catch (error) {
       this.errorMessage.set(getAuthErrorMessage(error));
     } finally {

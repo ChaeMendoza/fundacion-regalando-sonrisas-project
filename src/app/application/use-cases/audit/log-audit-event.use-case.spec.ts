@@ -1,4 +1,5 @@
 import { AuditLog } from '../../../domain/entities/audit-log.entity';
+import { AppUser } from '../../../domain/entities/user.entity';
 import { AuditLogRepository } from '../../../domain/repositories/audit-log.repository';
 import { AuthRepository } from '../../../domain/repositories/auth.repository';
 import { LogAuditEventUseCase } from './log-audit-event.use-case';
@@ -28,8 +29,16 @@ class FakeAuth extends AuthRepository {
   register(): Promise<void> {
     return Promise.resolve();
   }
-  login(): Promise<void> {
-    return Promise.resolve();
+  login(): Promise<AppUser> {
+    return Promise.resolve({
+      uid: 'u-audit',
+      email: 'audit@fundacion.org',
+      displayName: 'Auditoría',
+      role: 'user',
+      status: 'approved',
+      createdAt: '2026-01-01T00:00:00.000Z',
+      updatedAt: '2026-01-01T00:00:00.000Z',
+    });
   }
   logout(): Promise<void> {
     return Promise.resolve();

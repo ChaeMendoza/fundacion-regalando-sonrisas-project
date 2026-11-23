@@ -19,7 +19,8 @@ export function getAuthErrorMessage(error: unknown): string {
   const message = AUTH_ERROR_MESSAGES[code];
 
   if (!message) {
-    console.error('Error no reconocido durante la autenticación:', error);
+    // Sólo el código: nunca se registran credenciales ni datos de la solicitud.
+    console.error(`Error no reconocido durante la autenticación (${code || 'sin código'})`);
     return 'No fue posible completar la solicitud. Inténtalo de nuevo más tarde.';
   }
 

@@ -60,18 +60,28 @@ export class FirebaseAuthRepository extends AuthRepository {
     return () => this.listeners.delete(listener);
   }
 
-  async login(email: string, password: string): Promise<void> {
+  async login(email: string, password: string): Promise<AppUser> {
     const credential = await signInWithEmailAndPassword(
       this.firebaseAppService.auth,
       email,
       password,
     );
+    if (this.firebaseAppService.auth.currentUser?.uid !== credential.user.uid) {
+      // La sesión cambió mientras se autenticaba: no publicamos un usuario obsoleto.
+      throw new Error('La sesión cambió durante el inicio de sesión. Inténtalo de nuevo.');
+    }
+
     const version = ++this.authStateVersion;
     const user = await this.resolveFirebaseUser(credential.user, version);
-    if (this.firebaseAppService.auth.currentUser?.uid === user.uid) {
-      this.setUser(user);
-      this.subscribeToProfileChanges(credential.user, version);
+    if (this.firebaseAppService.auth.currentUser?.uid !== credential.user.uid) {
+      throw new Error('La sesión cambió durante el inicio de sesión. Inténtalo de nuevo.');
     }
+
+    // Publicamos siempre el usuario resuelto antes de resolver el login: la UI y
+    // los guards deben ver la misma sesión aunque onAuthStateChanged esté en curso.
+    this.setUser(user);
+    this.subscribeToProfileChanges(credential.user, this.authStateVersion);
+    return user;
   }
 
   async register(
@@ -178,7 +188,9 @@ export class FirebaseAuthRepository extends AuthRepository {
         this.setUser(sessionUser);
       },
       (err) => {
-        console.warn('Error al observar cambios en tiempo real del perfil de usuario:', err);
+        console.warn(
+          `Error al observar cambios en tiempo real del perfil de usuario (${this.errorCode(err)})`,
+        );
       },
     );
   }
@@ -201,12 +213,16 @@ export class FirebaseAuthRepository extends AuthRepository {
           }
         },
         (err: Error) => {
-          console.error('No se pudo observar el estado de autenticación de Firebase:', err);
+          console.error(
+            `No se pudo observar el estado de autenticación de Firebase (${this.errorCode(err)})`,
+          );
           this.setAuthError(err);
         },
       );
     } catch (err) {
-      console.error('No se pudo iniciar la observación de Firebase Authentication:', err);
+      console.error(
+        `No se pudo iniciar la observación de Firebase Authentication (${this.errorCode(err)})`,
+      );
       this.setAuthError(err instanceof Error ? err : new Error('Error de autenticación.'));
     }
   }
@@ -230,7 +246,7 @@ export class FirebaseAuthRepository extends AuthRepository {
       }
       return sessionUser;
     } catch (err) {
-      console.error('No se pudo recuperar el perfil de acceso del usuario:', err);
+      console.error(`No se pudo recuperar el perfil de acceso del usuario (${this.errorCode(err)})`);
       const pendingUser = this.toAppUser(user);
       if (version === this.authStateVersion) {
         this.setUser(pendingUser);
@@ -257,6 +273,14 @@ export class FirebaseAuthRepository extends AuthRepository {
       }
       throw err;
     }
+  }
+
+  /** Registra sólo códigos de error: nunca credenciales, tokens ni datos del usuario. */
+  private errorCode(error: unknown): string {
+    if (typeof error === 'object' && error !== null && 'code' in error && error.code) {
+      return String(error.code);
+    }
+    return error instanceof Error ? error.name : 'desconocido';
   }
 
   private toAppUser(user: FirebaseUser, overrideDisplayName?: string): AppUser {

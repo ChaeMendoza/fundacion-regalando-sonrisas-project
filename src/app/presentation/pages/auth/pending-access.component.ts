@@ -249,7 +249,10 @@ export class PendingAccessComponent {
       await this.session.logout();
       await this.router.navigate(['/login']);
     } catch (error) {
-      console.error('No se pudo cerrar la sesión:', error);
+      console.error(
+        'No se pudo cerrar la sesión:',
+        error instanceof Error ? error.name : 'error desconocido',
+      );
       this.errorMessage.set('No se pudo cerrar la sesión. Inténtalo de nuevo.');
     } finally {
       this.loading.set(false);

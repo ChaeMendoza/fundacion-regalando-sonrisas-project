@@ -45,6 +45,21 @@ export function isUserAdmin(user: AppUser | null | undefined): boolean {
   return Boolean(user && user.status === 'approved' && user.role === 'admin');
 }
 
+/**
+ * Único destino de una sesión según su estado real. La aprobación y el rol se
+ * vuelven a evaluar aquí para no conceder privilegios por el simple hecho de
+ * tener una sesión iniciada: una cuenta pendiente no entra a módulos internos.
+ */
+export function getSessionLandingRoute(user: AppUser | null | undefined): string {
+  if (!user) {
+    return '/login';
+  }
+  if (!isUserApproved(user)) {
+    return '/pending';
+  }
+  return isUserAdmin(user) ? '/dashboard' : '/profile';
+}
+
 export function calculateUserStats(users: readonly AppUser[]): UserStats {
   const stats: UserStats = {
     total: users.length,

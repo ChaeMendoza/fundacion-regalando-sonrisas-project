@@ -80,7 +80,7 @@ describe('ManageUserAccessUseCase', () => {
       getCurrentUser: vi.fn(() => currentActor),
       waitForInitialState: vi.fn(async () => currentActor),
       observeAuthState: vi.fn(() => () => undefined),
-      login: vi.fn(async () => undefined),
+      login: vi.fn(async () => adminUser),
       register: vi.fn(async () => undefined),
       logout: vi.fn(async () => undefined),
       sendPasswordResetEmail: vi.fn(async () => undefined),
