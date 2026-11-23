@@ -1,9 +1,31 @@
 import { routes } from './app.routes';
+import { authGuard } from './presentation/guards/auth.guard';
+import { guestGuard } from './presentation/guards/guest.guard';
 import { roleGuard } from './presentation/guards/role.guard';
 
 describe('app.routes access control', () => {
   const layout = routes.find((route) => Array.isArray(route.children));
   const children = layout?.children ?? [];
+
+  it('keeps login and register inaccessible for an already verified session', () => {
+    for (const path of ['login', 'register']) {
+      const route = routes.find((candidate) => candidate.path === path);
+      expect(route, `Ruta ${path} no encontrada`).toBeDefined();
+      expect(route?.canActivate).toContain(guestGuard);
+    }
+  });
+
+  it('keeps pending, legal and landing routes public', () => {
+    for (const path of ['pending', 'terminos-y-condiciones', 'politica-de-privacidad', '']) {
+      const route = routes.find((candidate) => candidate.path === path && !candidate.children);
+      expect(route, `Ruta ${path} no encontrada`).toBeDefined();
+      expect(route?.canActivate).toBeUndefined();
+    }
+  });
+
+  it('requires an authenticated session for the internal layout', () => {
+    expect(layout?.canActivate).toContain(authGuard);
+  });
 
   const adminPaths = [
     'dashboard',

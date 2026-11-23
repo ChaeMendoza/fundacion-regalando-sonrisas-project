@@ -1,6 +1,7 @@
 import { Routes } from '@angular/router';
 import { MainLayoutComponent } from './presentation/layout/main-layout/main-layout.component';
 import { authGuard } from './presentation/guards/auth.guard';
+import { guestGuard } from './presentation/guards/guest.guard';
 import { roleGuard } from './presentation/guards/role.guard';
 
 /** Las rutas de gestión institucional son exclusivas del administrador aprobado. */
@@ -9,12 +10,14 @@ const adminOnly = { canActivate: [roleGuard], data: { roles: ['admin'], redirect
 export const routes: Routes = [
   {
     path: 'login',
+    canActivate: [guestGuard],
     loadComponent: () =>
       import('./presentation/pages/auth/login.component').then((m) => m.LoginComponent),
     title: 'Iniciar sesión | Fundación Regalando Sonrisas',
   },
   {
     path: 'register',
+    canActivate: [guestGuard],
     loadComponent: () =>
       import('./presentation/pages/auth/register.component').then((m) => m.RegisterComponent),
     title: 'Crear cuenta | Fundación Regalando Sonrisas',
