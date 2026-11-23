@@ -31,7 +31,7 @@ El borrado físico permanece prohibido en todas las colecciones institucionales:
 1. **`get()` en reglas de lectura de colección**: `hasApprovedProfile()` invocaba `get()`/`exists()` en `allow read`, algo prohibido por Firestore para operaciones `list`. El administrador recibía `permission-denied` en cada `getDocs()` (dashboard, reportes, módulos, listado de usuarios y bitácora). Ahora las consultas se validan con Custom Claims.
 2. **Operaciones institucionales abiertas a cualquier usuario aprobado**: las reglas permitían `read/create/update` en siete colecciones con solo verificar `createdBy`/`updatedBy` igual al UID del llamante, campos manipulables desde el cliente. Ahora son exclusivas del administrador.
 3. **Claims desincronizados**: el panel de administración cambiaba el perfil en Firestore pero nunca propagaba el cambio a Firebase Authentication. Se añadió el contrato `UserAccessClaimsRepository` y su adaptador hacia `syncUserAccessClaims`, invocado tras cada cambio de acceso.
-4. **Rutas protegidas solo parcialmente**: solo `/admin` tenía `roleGuard`. Todos los módulos de gestión lo requieren ahora, con redirección a `/profile` para usuarios normales.
+4. **Rutas protegidas solo parcialmente**: solo `/admin` tenía `roleGuard`. Todos los módulos de gestión lo requieren ahora, con redirección a `/profile` para usuarios normales. Además, `guestGuard` impide volver a `/login` o `/register` con una sesión verificada, y los guards leen el estado vigente tras esperar la inicialización (no la instantánea inicial), evitando redirecciones prematuras durante el login o una recarga.
 5. **Ausencia de constancia verificable de aceptación**: se añadió la subcolección `users/{uid}/legal_acceptances`. El registro crea primero la evidencia y después el perfil `pending`; si falla la evidencia, se elimina la cuenta de Authentication creada en ese intento y se aborta el registro. La ruta `resolveFirebaseUser()` tampoco crea perfiles automáticamente para cuentas que no tengan aceptación vigente, de modo que no se puede eludir el formulario iniciando sesión por otro medio.
 
 ### 3.1 Evidencias de aceptación de documentos legales
@@ -86,7 +86,7 @@ Para detectar pendientes tras publicar, por ejemplo, `terms: '1.1'`, un administ
 ## 5. Pruebas
 
 ```bash
-npm test                 # 44 pruebas unitarias (guards, casos de uso, componentes, páginas legales)
+npm test                 # 77 pruebas unitarias (sesión, guards, navegación, casos de uso, componentes)
 npm run test:rules       # 15 pruebas de reglas contra emuladores Auth + Firestore
 npm run lint
 npm run build
