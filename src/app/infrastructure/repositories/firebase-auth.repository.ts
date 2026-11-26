@@ -23,6 +23,26 @@ import {
 } from '../../domain/repositories/user-profile.repository';
 import { FirebaseAppService } from '../firebase/firebase-app.service';
 
+/** La cuenta ya existe en Auth, pero falta completar su persistencia en Firestore. */
+export class RegistrationIncompleteError extends Error {
+  readonly code = 'registration/incomplete';
+
+  constructor() {
+    super('La cuenta se creó, pero no se pudo completar el perfil.');
+    this.name = 'RegistrationIncompleteError';
+  }
+}
+
+/** No fue posible revertir la cuenta creada tras un fallo del registro. */
+export class RegistrationRollbackError extends Error {
+  readonly code = 'registration/rollback-failed';
+
+  constructor() {
+    super('No se pudo revertir la cuenta creada durante el registro.');
+    this.name = 'RegistrationRollbackError';
+  }
+}
+
 @Injectable({ providedIn: 'root' })
 export class FirebaseAuthRepository extends AuthRepository {
   private readonly firebaseAppService = inject(FirebaseAppService);
@@ -96,6 +116,7 @@ export class FirebaseAuthRepository extends AuthRepository {
       password,
     );
 
+    let evidenceSaved = false;
     try {
       // La evidencia se crea ANTES del perfil: si falla, no se completa el registro.
       await this.legalAcceptances.create({
@@ -105,6 +126,7 @@ export class FirebaseAuthRepository extends AuthRepository {
         termsAccepted: true,
         privacyInformationAcknowledged: true,
       });
+      evidenceSaved = true;
       await updateProfile(credential.user, { displayName });
       const version = ++this.authStateVersion;
       const profile = this.toAppUser(credential.user, displayName);
@@ -112,8 +134,22 @@ export class FirebaseAuthRepository extends AuthRepository {
       this.setUser(savedProfile);
       this.subscribeToProfileChanges(credential.user, version);
     } catch (error) {
-      // Evita dejar una cuenta de Authentication huérfana, sin evidencias y sin perfil.
-      await deleteUser(credential.user).catch(() => undefined);
+      this.logRegistrationFailure('persistencia posterior a la creación de la cuenta', error);
+
+      if (evidenceSaved) {
+        // Ya existe evidencia legal en Firestore: borrar la cuenta dejaría un
+        // documento huérfano. Se conserva y un nuevo inicio de sesión completa
+        // el perfil desde createProfileIfMissing().
+        throw new RegistrationIncompleteError();
+      }
+
+      // Sin datos en Firestore, la reversión deja un estado limpio.
+      try {
+        await deleteUser(credential.user);
+      } catch (rollbackError) {
+        this.logRegistrationFailure('reversión de la cuenta creada', rollbackError);
+        throw new RegistrationRollbackError();
+      }
       throw error;
     }
   }
@@ -273,6 +309,11 @@ export class FirebaseAuthRepository extends AuthRepository {
       }
       throw err;
     }
+  }
+
+  /** Registra sólo el paso y el código técnico: nunca credenciales ni datos del usuario. */
+  private logRegistrationFailure(step: string, error: unknown): void {
+    console.error(`Registro: fallo en ${step} (${this.errorCode(error)})`);
   }
 
   /** Registra sólo códigos de error: nunca credenciales, tokens ni datos del usuario. */
