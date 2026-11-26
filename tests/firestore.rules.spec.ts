@@ -307,6 +307,31 @@ describe('Firestore Security Rules - Fundación Regalando Sonrisas', () => {
     await assertFails(getDoc(doc(db, 'system_config', 'bootstrap')));
   });
 
+  it('lets a newly registered user create only their own pending profile', async () => {
+    const db = testEnv.authenticatedContext('new-user').firestore();
+    const payload = {
+      uid: 'new-user',
+      email: 'nuevo@fundacion.org',
+      displayName: 'Nuevo usuario',
+      role: 'user',
+      status: 'pending',
+      createdAt: '2026-11-26T00:00:00.000Z',
+      updatedAt: '2026-11-26T00:00:00.000Z',
+      approvedAt: null,
+      approvedBy: null,
+      updatedBy: 'new-user',
+      rejectionReason: null,
+    };
+
+    await assertSucceeds(setDoc(doc(db, 'users', 'new-user'), payload));
+    await assertFails(
+      setDoc(doc(db, 'users', 'new-user'), { ...payload, role: 'admin' }),
+    );
+    await assertFails(
+      setDoc(doc(db, 'users', 'other-user'), { ...payload, uid: 'other-user' }),
+    );
+  });
+
   describe('legal acceptance evidence', () => {
     const acceptancePath = (uid: string) => `users/${uid}/legal_acceptances/${uid}_1.0_1.0`;
 
